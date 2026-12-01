@@ -43,7 +43,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.41.4'
+          flutter-version: '3.47.9'
           channel: stable
           cache: true
 
@@ -81,7 +81,7 @@ jobs:
       - name: Get dependencies
         run: |
           flutter --version
-          flutter pub get --enforce-lockfile || dart pub get --enforce-lockfile
+          flutter pub get
 
       - name: Build APK
         run: flutter build apk --release --target-platform android-arm64

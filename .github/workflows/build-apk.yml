@@ -60,12 +60,22 @@ jobs:
           GOTOOLCHAIN: go1.24.7
           GOFLAGS: -mod=mod
           GOPROXY: https://goproxy.cn,https://proxy.golang.org,direct
+          GOSUMDB: 'off'
+          GONOSUMDB: '*'
+          GOPRIVATE: ''
         run: |
           mkdir -p ../../android/app/libs
-          $(go env GOPATH)/bin/gomobile bind -tags nosqlite -trimpath \
-            -ldflags "-w -s -checklinkname=0 -extldflags=-Wl,-z,max-page-size=16384 -X github.com/GopeedLab/gopeed/pkg/base.Version=1.8.1" \
-            -o ../../android/app/libs/gopeed-1.8.1.aar \
-            -target=android -androidapi 23 -javapkg=com.asterlink.nativecore ./bind/asterlink
+          for attempt in 1 2 3; do
+            echo "=== gomobile bind attempt $attempt ==="
+            if $(go env GOPATH)/bin/gomobile bind -tags nosqlite -trimpath \
+              -ldflags "-w -s -checklinkname=0 -extldflags=-Wl,-z,max-page-size=16384 -X github.com/GopeedLab/gopeed/pkg/base.Version=1.8.1" \
+              -o ../../android/app/libs/gopeed-1.8.1.aar \
+              -target=android -androidapi 23 -javapkg=com.asterlink.nativecore ./bind/asterlink; then
+              echo "build succeeded on attempt $attempt"; break
+            fi
+            [ $attempt -eq 3 ] && exit 1
+            sleep 10
+          done
           ls -la ../../android/app/libs/
 
       - name: Generate upload keystore

@@ -1,0 +1,86 @@
+name: Build debug APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.7'
+          cache: false
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK 28.2.13676358
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "ndk;28.2.13676358" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.4'
+          channel: stable
+          cache: true
+
+      - name: Install gomobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20250911085028-6912353760cf
+          go install golang.org/x/mobile/cmd/gobind@v0.0.0-20250911085028-6912353760cf
+          echo "$(go env GOPATH)/bin" >> $GITHUB_PATH
+
+      - name: Build gopeed AAR
+        working-directory: native/gopeed
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
+          GOTOOLCHAIN: go1.24.7
+          GOFLAGS: -mod=mod
+          GOPROXY: https://goproxy.cn,https://proxy.golang.org,direct
+        run: |
+          mkdir -p ../../android/app/libs
+          $(go env GOPATH)/bin/gomobile bind -tags nosqlite -trimpath \
+            -ldflags "-w -s -checklinkname=0 -extldflags=-Wl,-z,max-page-size=16384 -X github.com/GopeedLab/gopeed/pkg/base.Version=1.8.1" \
+            -o ../../android/app/libs/gopeed-1.8.1.aar \
+            -target=android -androidapi 23 -javapkg=com.asterlink.nativecore ./bind/asterlink
+          ls -la ../../android/app/libs/
+
+      - name: Generate upload keystore
+        run: |
+          mkdir -p .local
+          keytool -genkeypair -v -keystore .local/upload.jks -storetype JKS \
+            -keyalg RSA -keysize 2048 -validity 10000 -alias upload \
+            -storepass asterlink -keypass asterlink \
+            -dname "CN=AsterLink Mod, OU=Dev, O=Personal, L=CN, ST=CN, C=CN"
+          printf 'storeFile=upload.jks\nstorePassword=asterlink\nkeyAlias=upload\nkeyPassword=asterlink\n' > .local/keystore.properties
+          cat .local/keystore.properties
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Build APK
+        run: flutter build apk --release --target-platform android-arm64
+        env:
+          ORG_GRADLE_PROJECT_ASTERLINK_APPLICATION_ID: com.asterlink.app
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: asterlink-mod-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7

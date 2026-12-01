@@ -88,6 +88,13 @@ jobs:
           printf 'storeFile=upload.jks\nstorePassword=asterlink\nkeyAlias=upload\nkeyPassword=asterlink\n' > .local/keystore.properties
           cat .local/keystore.properties
 
+      - name: Pin image dependency
+        run: |
+          if ! grep -q '^dependency_overrides:' pubspec.yaml; then
+            printf '\ndependency_overrides:\n  image: 4.10.1\n' >> pubspec.yaml
+          fi
+          grep -A3 'dependency_overrides' pubspec.yaml || true
+
       - name: Get dependencies
         run: |
           flutter --version

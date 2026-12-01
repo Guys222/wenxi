@@ -246,6 +246,38 @@ class _DownloadsPageState extends State<DownloadsPage>
                       _setSelecting(false);
                     }),
             ),
+            if (!_selecting && filter == 4 && tasks.isNotEmpty)
+              Container(
+                key: const Key('downloads-clear-missing'),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: border(context), width: .5),
+                  ),
+                ),
+                padding: const EdgeInsets.only(left: 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${tasks.length} 条记录的文件已不在原位置',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: secondary(context),
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      key: const Key('downloads-clear-missing-button'),
+                      onPressed: _batching
+                          ? null
+                          : () => _clearMissingTasks(tasks),
+                      child: const Text('全部清除'),
+                    ),
+                  ],
+                ),
+              ),
             if (_selecting)
               _selectionBar(tasks)
             else
@@ -694,6 +726,34 @@ class _DownloadsPageState extends State<DownloadsPage>
     } else {
       message(context, notice);
     }
+  }
+
+  Future<void> _clearMissingTasks(List<DownloadTask> tasks) async {
+    final ids = tasks
+        .where((task) => files.state(task) == FileAvailability.missing)
+        .map((task) => task.id)
+        .toList(growable: false);
+    if (ids.isEmpty) return;
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('移除 ${ids.length} 条异常记录'),
+        content: const Text('这些文件已不在原位置。只移除下载记录，不会删除任何文件。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            key: const Key('downloads-clear-missing-confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('移除'),
+          ),
+        ],
+      ),
+    );
+    if (approved != true || !mounted) return;
+    await _runSelectedAction(DownloadBatchAction.delete, ids: ids);
   }
 
   Future<void> _runSelectedAction(

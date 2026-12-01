@@ -79,7 +79,9 @@ jobs:
           cat .local/keystore.properties
 
       - name: Get dependencies
-        run: flutter pub get
+        run: |
+          flutter --version
+          flutter pub get --enforce-lockfile || dart pub get --enforce-lockfile
 
       - name: Build APK
         run: flutter build apk --release --target-platform android-arm64
